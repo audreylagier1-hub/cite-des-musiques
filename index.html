@@ -456,7 +456,7 @@ function getImpayes(){
     // ── IMPAYÉS FORFAIT COLLECTIF ──
     const forfaitImpayes=[];
     if(hasForColl(s)){
-      const presFC=pres.filter(p=>p.statut==='present'&&p.forfait_collectif===true);
+      const presFC=pres.filter(p=>estPres(p)&&p.forfait_collectif===true);
       const nFC=presFC.length;
       const fpC=pays.filter(p=>p.type==='forfait'&&p.type_cours==='Collectif').length;
       const impFC=Math.max(0,Math.floor(nFC/4)-fpC);
@@ -465,7 +465,7 @@ function getImpayes(){
 
     // ── IMPAYÉS FORFAIT INDIVIDUEL ──
     if(hasForIndiv(s)){
-      const presFI=pres.filter(p=>p.statut==='present'&&p.forfait_individuel===true);
+      const presFI=pres.filter(p=>estPres(p)&&p.forfait_individuel===true);
       const nFI=presFI.length;
       const fpI=pays.filter(p=>p.type==='forfait'&&p.type_cours==='Individuel').length;
       const impFI=Math.max(0,Math.floor(nFI/4)-fpI);
@@ -608,7 +608,7 @@ function renderListe(mc){
   if(!e.length){mc.innerHTML='<div class="empty"><i class="ti ti-user-off"></i>Aucun élève.</div>';return;}
   const ids=new Set(getImpayes().map(x=>x.id));
   mc.innerHTML=e.map(([id,s])=>{
-    const pr=(s.presences||[]).filter(p=>p.statut==='present').length,tot=(s.presences||[]).filter(seanceComptee).length;
+    const pr=(s.presences||[]).filter(estPres).length,tot=(s.presences||[]).filter(seanceComptee).length;
     const tp=(s.paiements||[]).filter(p=>p.type!=='inscription').reduce((a,p)=>a+p.montant,0);
     const col=avc(id);const hu=ids.has(id);
     return'<div class="ec'+(hu?' hu':'')+'" onclick="selS(\u0027'+id+'\u0027)"><div style="height:4px;background:'+(hu?'#DC2626':col)+';"></div><div style="padding:11px 14px;display:flex;align-items:center;gap:12px;"><div class="av" style="width:38px;height:38px;font-size:12px;background:'+col+'22;color:'+col+'">'+gi(s)+'</div><div style="flex:1;overflow:hidden;"><div style="font-weight:500;font-size:13px;font-family:var(--fd);color:var(--bx3);display:flex;align-items:center;gap:7px;">'+s.prenom+' '+s.nom+(s.inactif?'<span style="background:#374151;color:#fff;font-size:10px;padding:2px 7px;border-radius:9px;font-weight:500;">⏸ Inactif</span>':'')+(hu?'<span class="ubadge"><i class="ti ti-alert-circle" style="font-size:10px;"></i> Impayé</span>':'')+(s.gratuit?'<span style="background:#166534;color:#fff;font-size:10px;padding:2px 7px;border-radius:9px;font-weight:500;">⭐ Gratuit</span>':'')+'</div><div style="font-size:11px;color:var(--txm);margin-top:2px;">'+(s.instruments||[]).join(' · ')+' — '+(s.niveau||'—')+' — <span style="color:'+col+';font-weight:500;">'+(s.creneaux&&s.creneaux.length?[...new Set(s.creneaux.map(c=>c.type_creneau||'—'))].join(', '):'—')+'</span></div></div><div style="text-align:right;padding:0 11px;border-right:1px solid var(--cr2);"><div style="font-size:10px;color:var(--txl);">Présences</div><div style="font-size:13px;font-weight:500;color:var(--bx3);font-family:var(--fd);">'+pr+'/'+tot+'</div></div><div style="text-align:right;padding:0 7px;"><div style="font-size:10px;color:var(--txl);">Encaissé</div><div style="font-size:13px;font-weight:500;color:var(--bx3);font-family:var(--fd);">'+tp+' €</div></div><i class="ti ti-chevron-right" style="color:var(--cr3);"></i></div></div>';
@@ -695,7 +695,7 @@ function renderTB(){
     let html='';
     // ── BLOC FORFAIT COLLECTIF ──
     if(forfCreneauxC.length>0){
-      const presFC=pres.filter(p=>p.statut==='present'&&p.forfait_collectif===true);
+      const presFC=pres.filter(p=>estPres(p)&&p.forfait_collectif===true);
       const nFC=presFC.length;
       const fpC=pays.filter(p=>p.type==='forfait'&&p.type_cours==='Collectif');
       const nFPC=fpC.length;
@@ -720,7 +720,7 @@ function renderTB(){
     }
     // ── BLOC FORFAIT INDIVIDUEL ──
     if(forfCreneauxI.length>0){
-      const presFI=pres.filter(p=>p.statut==='present'&&p.forfait_individuel===true);
+      const presFI=pres.filter(p=>estPres(p)&&p.forfait_individuel===true);
       const nFI=presFI.length;
       const fpI=pays.filter(p=>p.type==='forfait'&&p.type_cours==='Individuel');
       const nFPI=fpI.length;
@@ -746,10 +746,10 @@ function renderTB(){
     tb.innerHTML=html;
 
   } else if(ct==='presences'){
-    const pr=pres.filter(p=>p.statut==='present').length,ab=pres.filter(p=>p.statut==='absent').length,nbF=pres.filter(p=>p.statut==='ferme').length,nbPA=pres.filter(p=>p.statut==='prof_abs').length;
+    const pr=pres.filter(estPres).length,nbR=pres.filter(p=>p.statut==='rattrapage').length,ab=pres.filter(p=>p.statut==='absent').length,nbF=pres.filter(p=>p.statut==='ferme').length,nbPA=pres.filter(p=>p.statut==='prof_abs').length;
     const hFC=hasForColl(s),hFI=hasForIndiv(s);
     const hasForf=hFC||hFI;
-    tb.innerHTML='<div class="sg"><div class="stat"><div class="sv">'+(pres.length-nbF-nbPA)+'</div><div class="sl3">Total'+((nbF||nbPA)?' ('+[nbF?'+'+nbF+' fermeture'+(nbF>1?'s':''):'',nbPA?'+'+nbPA+' prof absent':''].filter(Boolean).join(', ')+')':'')+'</div></div><div class="stat so"><div class="sv o">'+pr+'</div><div class="sl3">Présences</div></div><div class="stat sw"><div class="sv w">'+ab+'</div><div class="sl3">Absences</div></div></div>'+
+    tb.innerHTML='<div class="sg"><div class="stat"><div class="sv">'+(pres.length-nbF-nbPA)+'</div><div class="sl3">Total'+((nbF||nbPA)?' ('+[nbF?'+'+nbF+' fermeture'+(nbF>1?'s':''):'',nbPA?'+'+nbPA+' prof absent':''].filter(Boolean).join(', ')+')':'')+'</div></div><div class="stat so"><div class="sv o">'+pr+'</div><div class="sl3">Présences'+(nbR?' (dont '+nbR+' rattrapage'+(nbR>1?'s':'')+')':'')+'</div></div><div class="stat sw"><div class="sv w">'+ab+'</div><div class="sl3">Absences</div></div></div>'+
     '<div class="blk"><div class="bh"><i class="ti ti-calendar-event" style="color:var(--bx);"></i><span class="bht">Historique des séances</span></div><div class="bb">'+
     (hasForf?'<div style="font-size:11px;color:var(--txm);margin-bottom:8px;background:#FFF9C4;padding:6px 10px;border-radius:var(--rad3);border:1px solid #F9A825;"><i class="ti ti-info-circle"></i> Cochez les cases forfait selon les cours que compte chaque séance.</div>':'')+
     (pres.length?dossiersMois(pres.slice().reverse(),pres.slice().reverse().map((p,ri)=>{
@@ -764,7 +764,7 @@ function renderTB(){
     '<hr class="sep"><div class="sl2">Ajouter une séance</div>'+
     '<div style="display:flex;gap:7px;align-items:flex-end;flex-wrap:wrap;">'+
     '<div class="field" style="flex:1;min-width:110px;"><label>Date</label><input type="date" id="np-d" value="'+new Date().toISOString().split('T')[0]+'"></div>'+
-    '<div class="field"><label>Statut</label><select id="np-s"><option value="present">Présent·e</option><option value="absent">Absent·e</option><option value="prof_abs">Prof absent</option><option value="ferme">École fermée</option></select></div>'+
+    '<div class="field"><label>Statut</label><select id="np-s"><option value="present">Présent·e</option><option value="absent">Absent·e</option><option value="prof_abs">Prof absent</option><option value="rattrapage">Rattrapage</option><option value="ferme">École fermée</option></select></div>'+
     (hFC?'<div class="field"><label style="color:var(--bx);">Forfait Coll. ?</label><select id="np-fc"><option value="false">Non</option><option value="true">Oui</option></select></div>':'')+
     (hFI?'<div class="field"><label style="color:#6A1B9A;">Forfait Indiv. ?</label><select id="np-fi"><option value="false">Non</option><option value="true">Oui</option></select></div>':'')+
     '<button class="btn btn-p btn-sm" onclick="addPres()"><i class="ti ti-plus"></i> Ajouter</button></div></div></div>';
@@ -943,7 +943,7 @@ function renderAttestation(tb){
 
   // Forfaits collectifs
   if(hasForColl(s)){
-    const presFC=(s.presences||[]).filter(p=>p.statut==='present'&&p.forfait_collectif===true);
+    const presFC=(s.presences||[]).filter(p=>estPres(p)&&p.forfait_collectif===true);
     const nFC=presFC.length;
     const fpC=pays.filter(p=>p.type==='forfait'&&p.type_cours==='Collectif').length;
     const nbForfC=Math.ceil(nFC/4);
@@ -955,7 +955,7 @@ function renderAttestation(tb){
 
   // Forfaits individuels
   if(hasForIndiv(s)){
-    const presFI=(s.presences||[]).filter(p=>p.statut==='present'&&p.forfait_individuel===true);
+    const presFI=(s.presences||[]).filter(p=>estPres(p)&&p.forfait_individuel===true);
     const nFI=presFI.length;
     const fpI=pays.filter(p=>p.type==='forfait'&&p.type_cours==='Individuel').length;
     const nbForfI=Math.ceil(nFI/4);
@@ -1199,7 +1199,7 @@ function renderImp(mc){
 function renderStats(mc){
   const e=sorted();const tot=e.length;
   const tp=Math.round(e.reduce((a,[,s])=>a+(s.paiements||[]).reduce((b,p)=>b+(Number(p.montant)||0),0),0)*100)/100;
-  const taux=tot?Math.round(e.reduce((a,[,s])=>{const t=(s.presences||[]).filter(seanceComptee).length;return t?a+(s.presences.filter(p=>p.statut==='present').length/t):a;},0)/tot*100):0;
+  const taux=tot?Math.round(e.reduce((a,[,s])=>{const t=(s.presences||[]).filter(seanceComptee).length;return t?a+(s.presences.filter(estPres).length/t):a;},0)/tot*100):0;
   const imp=getImpayes();
   const iC={};e.forEach(([,s])=>(s.instruments||[]).forEach(i=>iC[i]=(iC[i]||0)+1));
   mc.innerHTML=(imp.length?'<div class="bann" onclick="showV(\u0027impayes\u0027)"><div style="width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center;"><i class="ti ti-alert-circle" style="font-size:18px;color:#fca5a5;"></i></div><div style="flex:1;"><div style="font-family:var(--fd);font-size:13px;color:#fff;font-weight:500;">'+imp.length+' élève'+(imp.length>1?'s':'')+' avec des impayés</div><div style="font-size:10px;color:rgba(255,255,255,.6);">Cliquez pour voir</div></div><i class="ti ti-chevron-right" style="color:rgba(255,255,255,.5);"></i></div>':'')+
@@ -1270,8 +1270,9 @@ window.updDebut=(i,v)=>{const s=DB[cid];if(!s||!s.creneaux||!s.creneaux[i])retur
 window.updCPM=(i,v)=>{const s=DB[cid];if(!s||!s.creneaux||!s.creneaux[i])return;s.creneaux[i].nb_cours_premier_mois=v===''?null:parseFloat(v);save(cid,s);updImpayes();renderTB();};
 // Statuts possibles d'une séance. « Prof absent » et « École fermée » ne sont ni une absence de l'élève,
 // ni un cours de forfait, ni comptés dans le taux de présence.
-const STATUTS_SEANCE={present:{lib:'Présent·e',bg:'#DCFCE7',fg:'#166534'},absent:{lib:'Absent·e',bg:'#FEF2F2',fg:'#991B1B'},prof_abs:{lib:'Prof absent',bg:'#FEF3C7',fg:'#92400E'},ferme:{lib:'École fermée',bg:'#E5E7EB',fg:'#374151'}};
-const seanceComptee=p=>p.statut==='present'||p.statut==='absent';
+const STATUTS_SEANCE={present:{lib:'Présent·e',bg:'#DCFCE7',fg:'#166534'},absent:{lib:'Absent·e',bg:'#FEF2F2',fg:'#991B1B'},prof_abs:{lib:'Prof absent',bg:'#FEF3C7',fg:'#92400E'},rattrapage:{lib:'Rattrapage',bg:'#DBEAFE',fg:'#1E40AF'},ferme:{lib:'École fermée',bg:'#E5E7EB',fg:'#374151'}};
+const seanceComptee=p=>p.statut==='present'||p.statut==='absent'||p.statut==='rattrapage';
+function estPres(p){return p.statut==='present'||p.statut==='rattrapage';}
 // Historique des séances rangé dans un dossier par mois (le plus récent en haut).
 // Le mois en cours (ou le plus récent) est ouvert ; les dossiers ouverts/fermés le restent après une modification.
 const moisOuverts={};
@@ -1284,7 +1285,7 @@ function dossiersMois(presRev,lignes){
     const cle=cid+'|'+g.m;
     const ouvert=cle in moisOuverts?moisOuverts[cle]:g.m===defaut;
     const n=k=>g.ps.filter(p=>p.statut===k).length;
-    const detail=[n('present')?n('present')+' présence'+(n('present')>1?'s':''):'',n('absent')?n('absent')+' absence'+(n('absent')>1?'s':''):'',n('prof_abs')?n('prof_abs')+' prof absent':'',n('ferme')?n('ferme')+' fermeture'+(n('ferme')>1?'s':''):''].filter(Boolean).join(' · ');
+    const detail=[n('present')?n('present')+' présence'+(n('present')>1?'s':''):'',n('absent')?n('absent')+' absence'+(n('absent')>1?'s':''):'',n('rattrapage')?n('rattrapage')+' rattrapage'+(n('rattrapage')>1?'s':''):'',n('prof_abs')?n('prof_abs')+' prof absent':'',n('ferme')?n('ferme')+' fermeture'+(n('ferme')>1?'s':''):''].filter(Boolean).join(' · ');
     const titre=g.m?MN[parseInt(g.m.substring(5,7))-1]+' '+g.m.substring(0,4):'Sans date';
     return '<details class="dmois"'+(ouvert?' open':'')+'><summary onclick="moisOuverts[\u0027'+cle+'\u0027]=!this.parentNode.open"><i class="ti ti-folder"></i> <b>'+titre+'</b><span>'+g.ps.length+' séance'+(g.ps.length>1?'s':'')+(detail?' — '+detail:'')+'</span></summary><div class="dmois-c">'+g.l.join('')+'</div></details>';
   }).join('');
